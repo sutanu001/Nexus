@@ -4,6 +4,10 @@ NexusERP AI is a senior-grade, distributed business operating system designed fo
 
 Rather than a simple front-end CRUD wrapper, NexusERP AI is built as a **multi-process distributed architecture** linking a responsive **Next.js 15 client portal**, a hardened **Express.js REST API gateway**, and a **Python FastAPI analytics microservice** running machine learning predictors and a natural NLP chatbot orchestrator.
 
+
+https://github.com/user-attachments/assets/b5cc9c56-d889-49a9-b83d-bfbd0f38135d
+
+
 ---
 
 ## 🚀 Key Engineering & Security Highlights
