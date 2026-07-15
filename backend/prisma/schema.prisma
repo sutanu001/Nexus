@@ -1,0 +1,259 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  name        String   @unique // SUPER_ADMIN, MANAGER, SALES_EMPLOYEE, WAREHOUSE_EMPLOYEE, ACCOUNTANT
+  permissions String   // Comma-separated or JSON list of permissions
+  users       User[]
+}
+
+model User {
+  id           String        @id @default(uuid())
+  email        String        @unique
+  password     String
+  name         String
+  roleId       String
+  role         Role          @relation(fields: [roleId], references: [id])
+  activityLogs ActivityLog[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model Company {
+  id             String   @id @default(uuid())
+  name           String
+  address        String?
+  phone          String?
+  email          String?
+  currency       String   @default("USD")
+  taxRate        Float    @default(0.15)
+  timezone       String   @default("UTC")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Department {
+  id        String     @id @default(uuid())
+  name      String     @unique
+  employees Employee[]
+}
+
+model Employee {
+  id               String       @id @default(uuid())
+  name             String
+  email            String       @unique
+  phone            String?
+  hireDate         DateTime     @default(now())
+  salary           Float
+  departmentId     String
+  department       Department   @relation(fields: [departmentId], references: [id])
+  attendances      Attendance[]
+  payrolls         Payroll[]
+  status           String       @default("ACTIVE") // ACTIVE, INACTIVE, LEAVE
+  emergencyContact String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+}
+
+model Attendance {
+  id         String   @id @default(uuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id])
+  date       DateTime @default(now())
+  status     String   @default("PRESENT") // PRESENT, ABSENT, LATE, LEAVE
+  checkIn    DateTime?
+  checkOut   DateTime?
+}
+
+model Payroll {
+  id         String   @id @default(uuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id])
+  month      String   // e.g. "2026-06"
+  baseSalary Float
+  bonus      Float    @default(0.0)
+  deduction  Float    @default(0.0)
+  netSalary  Float
+  status     String   @default("PAID") // PAID, PENDING
+  paidAt     DateTime?
+  createdAt  DateTime @default(now())
+}
+
+model CustomerGroup {
+  id        String     @id @default(uuid())
+  name      String     @unique
+  customers Customer[]
+}
+
+model Customer {
+  id             String             @id @default(uuid())
+  name           String
+  email          String             @unique
+  phone          String?
+  loyaltyPoints  Int                @default(0)
+  balance        Float              @default(0.0) // Outstanding payments
+  churnRisk      String             @default("LOW") // LOW, MEDIUM, HIGH
+  segment        String             @default("REGULAR") // VIP, REGULAR, CHURNED, NEW
+  groupId        String?
+  group          CustomerGroup?     @relation(fields: [groupId], references: [id])
+  salesOrders    SalesOrder[]
+  timelines      CustomerTimeline[]
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+}
+
+model CustomerTimeline {
+  id         String   @id @default(uuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  activity   String   // e.g. "Purchased Laptop", "Called Support", "Paid Invoice"
+  timestamp  DateTime @default(now())
+}
+
+model Supplier {
+  id               String          @id @default(uuid())
+  name             String
+  contactName      String?
+  email            String          @unique
+  phone            String?
+  address          String?
+  leadTime         Int             @default(5) // In days
+  performanceScore Float           @default(5.0) // 1.0 to 5.0
+  products         Product[]
+  purchaseOrders   PurchaseOrder[]
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+}
+
+model Category {
+  id       String    @id @default(uuid())
+  name     String    @unique
+  products Product[]
+}
+
+model Product {
+  id                 String                  @id @default(uuid())
+  sku                String                  @unique
+  barcode            String?
+  name               String
+  description        String?
+  brand              String?
+  categoryId         String
+  category           Category                @relation(fields: [categoryId], references: [id])
+  supplierId         String
+  supplier           Supplier                @relation(fields: [supplierId], references: [id])
+  purchasePrice      Float
+  sellingPrice       Float
+  tax                Float                   @default(0.15)
+  unit               String                  @default("PCS")
+  weight             Float?
+  expiryDate         DateTime?
+  warrantyMonths     Int                     @default(0)
+  currentStock       Int                     @default(0)
+  minStock           Int                     @default(5)
+  maxStock           Int                     @default(100)
+  reorderLevel       Int                     @default(10)
+  storageLocation    String?
+  serialNumber       String?
+  batchNumber        String?
+  transactions       InventoryTransaction[]
+  salesOrderItems    SalesOrderItem[]
+  purchaseOrderItems PurchaseOrderItem[]
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+}
+
+model Warehouse {
+  id           String                 @id @default(uuid())
+  name         String                 @unique
+  location     String?
+  transactions InventoryTransaction[]
+}
+
+model InventoryTransaction {
+  id          String    @id @default(uuid())
+  productId   String
+  product     Product   @relation(fields: [productId], references: [id])
+  warehouseId String
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
+  type        String    // RECEIVED, SOLD, TRANSFERRED, RETURNED, DAMAGED, ADJUSTED
+  quantity    Int       // Positive or negative
+  description String?
+  timestamp   DateTime  @default(now())
+}
+
+model SalesOrder {
+  id            String           @id @default(uuid())
+  customerId    String
+  customer      Customer         @relation(fields: [customerId], references: [id])
+  orderNumber   String           @unique
+  status        String           @default("PENDING") // PENDING, SHIPPED, DELIVERED, CANCELLED, REFUNDED
+  totalAmount   Float
+  paymentStatus String           @default("UNPAID") // PAID, UNPAID, PARTIAL
+  items         SalesOrderItem[]
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+}
+
+model SalesOrderItem {
+  id           String     @id @default(uuid())
+  salesOrderId String
+  salesOrder   SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  productId    String
+  product      Product    @relation(fields: [productId], references: [id])
+  quantity     Int
+  unitPrice    Float
+}
+
+model PurchaseOrder {
+  id          String              @id @default(uuid())
+  supplierId  String
+  supplier    Supplier            @relation(fields: [supplierId], references: [id])
+  orderNumber String              @unique
+  status      String              @default("PENDING") // PENDING, APPROVED, RECEIVED, CANCELLED
+  totalAmount Float
+  items       PurchaseOrderItem[]
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+}
+
+model PurchaseOrderItem {
+  id              String        @id @default(uuid())
+  purchaseOrderId String
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  productId       String
+  product         Product       @relation(fields: [productId], references: [id])
+  quantity        Int
+  unitPrice       Float
+}
+
+model Expense {
+  id          String   @id @default(uuid())
+  category    String   // Rent, Utilities, Fuel, Office supplies, Internet, Marketing, Travel, Salaries
+  amount      Float
+  description String?
+  date        DateTime @default(now())
+}
+
+model ActivityLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String   // e.g. "Admin updated Product A"
+  timestamp DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  message   String
+  type      String   // LOW_STOCK, LATE_PAYMENT, EXPIRY, OVERDUE, APPROVAL, NEW_ORDER
+  isRead    Boolean  @default(false)
+  timestamp DateTime @default(now())
+}
